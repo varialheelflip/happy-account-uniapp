@@ -3,7 +3,7 @@
     <view class="balance-view">{{ balance }}</view>
 
     <view class="input-area">
-      <input
+     <input
         v-model="accountInput"
         placeholder="请输入表达式"
         class="input-box"
@@ -69,6 +69,7 @@ export default {
 
       // 清空输入框
       this.accountInput = '';
+	  this.isInputValid = false;
     },
     parseInput(input) {
       let firstDigit = 0;
@@ -106,42 +107,40 @@ export default {
 .container {
   display: flex;
   flex-direction: column;
-  padding: 10px;
 }
 
 .balance-view {
-  background-color: #008080;
-  color: white;
-  font-size: 50px;
+  background-color: #eeb600;
+  color: #ffffff;
+  height: 300upx;
+  font-size: 230upx;
   text-align: center;
-  margin-bottom: 20px;
 }
 
 .input-area {
   display: flex;
   flex-direction: row;
   align-items: center;
-  margin-bottom: 20px;
+  margin: 10upx;
 }
 
 .input-box {
   flex: 3;
-  font-size: 20px;
-  border: 1px solid #ccc;
-  padding: 5px;
-  margin-right: 10px;
+  font-size: 60upx;
+  border: none;
+  border-bottom: 2rpx solid #D3D3D3;
+  padding: 18rpx;
 }
 
 .add-button {
   flex: 1;
-  font-size: 20px;
-  background-color: #008080;
-  color: white;
-  border: none;
-  padding: 10px;
+ font-size: 50upx;
+  	background-color: #4264f7;
+  	color: #fff;
+  	border-radius: 20upx;
 }
 
 .history-view {
-  font-size: 30px;
+  font-size: 75upx;
 }
 </style>
