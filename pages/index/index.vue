@@ -13,6 +13,7 @@
         :disabled="!isInputValid"
         @longpress="onAdd"
         class="add-button"
+		type="primary"
       >
         +
       </button>
@@ -53,9 +54,13 @@ export default {
       this.history = storedHistory ? storedHistory : [];
     },
     onAdd() {
+		if(!this.isInputValid) {
+			return;
+		}
       // 更新余额
       const inputRecord = this.parseInput(this.accountInput);
-      this.balance += inputRecord.money;
+      // this.balance += inputRecord.money;
+      this.balance = this.balance ? this.balance + inputRecord.money : inputRecord.money;
 
       // 更新历史记录
       this.history.unshift(inputRecord);
@@ -70,6 +75,7 @@ export default {
       // 清空输入框
       this.accountInput = '';
 	  this.isInputValid = false;
+	  console.log(this.isInputValid);
     },
     parseInput(input) {
       let firstDigit = 0;
@@ -107,14 +113,19 @@ export default {
 .container {
   display: flex;
   flex-direction: column;
+  height: 100vh;
 }
 
 .balance-view {
   background-color: #eeb600;
   color: #ffffff;
-  height: 300upx;
-  font-size: 230upx;
+  height: 450upx;
+  font-size: 260upx;
   text-align: center;
+  display: flex;
+    justify-content: center;
+    align-items: center;    
+	  padding-top: 80upx;
 }
 
 .input-area {
@@ -128,19 +139,20 @@ export default {
   flex: 3;
   font-size: 60upx;
   border: none;
-  border-bottom: 2rpx solid #D3D3D3;
-  padding: 18rpx;
+  border-bottom: 1rpx solid #D3D3D3;
+  padding: 20rpx;
 }
 
 .add-button {
   flex: 1;
  font-size: 50upx;
-  	background-color: #4264f7;
-  	color: #fff;
   	border-radius: 20upx;
 }
 
 .history-view {
-  font-size: 75upx;
+  flex:1;
+  font-size: 70upx;
+  margin: 20upx;
+  overflow-y: scroll;
 }
 </style>

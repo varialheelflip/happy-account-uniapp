@@ -5,9 +5,10 @@
 		}
 	],
 	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarBackgroundColor": "#eeb600",
-		"backgroundColor": "#F8F8F8"
+		"app-plus": {
+			"bounce": "none",
+			"titleNView": false
+		}
 	},
 	"uniIdRouter": {}
 }
