@@ -1,3 +1,4 @@
 /.idea
 /.hbuilderx
-/unpackage
+/unpackage/*
+!/unpackage/res
