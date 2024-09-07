@@ -57,6 +57,7 @@ export default {
 		if(!this.isInputValid) {
 			return;
 		}
+		uni.vibrateShort();
       // 更新余额
       const inputRecord = this.parseInput(this.accountInput);
       // this.balance += inputRecord.money;
@@ -68,14 +69,13 @@ export default {
         this.history.pop();
       }
 
-      // 持久化数据
-      uni.setStorageSync(this.BALANCE_KEY, this.balance);
-      uni.setStorageSync(this.HISTORY_KEY, this.history);
-
       // 清空输入框
       this.accountInput = '';
 	  this.isInputValid = false;
-	  console.log(this.isInputValid);
+	  
+      // 持久化数据
+      uni.setStorageSync(this.BALANCE_KEY, this.balance);
+      uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
     parseInput(input) {
       let firstDigit = 0;
@@ -138,9 +138,8 @@ export default {
 .input-box {
   flex: 3;
   font-size: 60upx;
-  border: none;
   border-bottom: 1rpx solid #D3D3D3;
-  padding: 20rpx;
+  padding: 22rpx;
 }
 
 .add-button {
