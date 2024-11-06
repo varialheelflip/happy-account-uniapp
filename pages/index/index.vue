@@ -8,6 +8,7 @@
         placeholder="请输入表达式"
         class="input-box"
         @input="onInputChanged"
+		    maxlength="15000"
       />
       <button
         :disabled="!isInputValid"
@@ -38,7 +39,9 @@ export default {
       isInputValid: false,
       INPUT_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?\d+$/,
       BALANCE_KEY: 'balance',
-      HISTORY_KEY: 'history'
+      HISTORY_KEY: 'history',
+      EXPORT_KEY: '导出',
+      IMPORT_KEY: '导入'
     };
   },
   onLoad() {
@@ -58,6 +61,44 @@ export default {
 			return;
 		}
 		uni.vibrateShort();
+    if (this.accountInput === this.EXPORT_KEY) {
+      // 导出
+      uni.setClipboardData({
+        data: this.IMPORT_KEY + JSON.stringify({ balance: this.balance, history: this.history }),
+        success: function () {
+            uni.showToast({
+              title: '已导出到剪贴板',
+              icon: 'success',
+              duration: 1500
+            });
+			}
+      });
+      this.finishAdd();
+      return;
+    } else if(this.accountInput.startsWith(this.IMPORT_KEY + '{')) {
+      // 导入
+      console.log(this.accountInput);
+      console.log(this.accountInput.slice(this.IMPORT_KEY.length));
+      try {
+        const obj = JSON.parse(this.accountInput.slice(this.IMPORT_KEY.length));
+        this.balance = obj.balance;
+        this.history = obj.history;
+        uni.showToast({
+          title: '导入成功',
+          icon: 'success',
+          duration: 1500
+        });
+      } catch (error) {
+        console.log(error)
+        uni.showToast({
+          title: '导入失败',
+          icon: 'error',
+          duration: 1500
+        });
+        this.finishAdd();
+        return;
+      }
+    } else {
       // 更新余额
       const inputRecord = this.parseInput(this.accountInput);
       // this.balance += inputRecord.money;
@@ -68,14 +109,16 @@ export default {
       if (this.history.length > 100) {
         this.history.pop();
       }
-
-      // 清空输入框
-      this.accountInput = '';
-	  this.isInputValid = false;
-	  
+    }
+      this.finishAdd();
       // 持久化数据
       uni.setStorageSync(this.BALANCE_KEY, this.balance);
       uni.setStorageSync(this.HISTORY_KEY, this.history);
+    },
+    finishAdd() {
+      // 清空输入框
+      this.accountInput = '';
+      this.isInputValid = false;
     },
     parseInput(input) {
       let firstDigit = 0;
@@ -103,7 +146,9 @@ export default {
 	  return `${formatDate} ${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
 	},
     onInputChanged() {
-      this.isInputValid = this.INPUT_REGEX.test(this.accountInput);
+      this.isInputValid = this.accountInput === this.EXPORT_KEY
+                        || this.accountInput.startsWith(this.IMPORT_KEY + '{')
+                        || this.INPUT_REGEX.test(this.accountInput);
     }
   }
 };
@@ -124,7 +169,7 @@ export default {
   text-align: center;
   display: flex;
     justify-content: center;
-    align-items: center;    
+    align-items: center;
 	  padding-top: 80upx;
 }
 
