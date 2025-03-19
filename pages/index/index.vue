@@ -58,61 +58,82 @@ export default {
       this.balance = storedBalance ? parseInt(storedBalance) : 0;
       this.history = storedHistory ?? [];
     },
+    getHandlers() {
+      return [
+        { judge: () => this.INPUT_REGEX.test(this.accountInput),
+          handler: () => {
+            // 更新余额
+            const inputRecord = this.parseInput(this.accountInput);
+            // this.balance += inputRecord.money;
+            this.balance = this.balance ? this.balance + inputRecord.money : inputRecord.money;
+
+            // 更新历史记录
+            this.history.unshift(inputRecord);
+            if (this.history.length > 100) {
+              this.history.pop();
+            }
+            this.clearInput();
+            this.storeData();
+          }
+        },
+        { judge: () => this.accountInput === this.EXPORT_KEY,
+          handler: () => {
+            // 导出
+            uni.setClipboardData({
+              data: this.IMPORT_KEY + JSON.stringify({ balance: this.balance, history: this.history }),
+              success: function () {
+              }
+            });
+            this.clearInput();
+          }
+        },
+        { judge: () => this.accountInput.startsWith(this.IMPORT_KEY + '{'),
+          handler: () => {
+            // 导入
+            try {
+              const obj = JSON.parse(this.accountInput.slice(this.IMPORT_KEY.length));
+              this.balance = obj.balance;
+              this.history = obj.history;
+              uni.showToast({
+                title: '导入成功',
+                icon: 'success',
+                duration: 1500
+              });
+              this.clearInput();
+              this.storeData();
+            } catch (error) {
+              uni.showToast({
+                title: '导入失败',
+                icon: 'error',
+                duration: 1500
+              });
+              this.clearInput();
+            }
+          }
+        },
+      ];
+    },
     handle() {
-		if(!this.isInputValid) {
-			return;
-		}
-		uni.vibrateShort();
-    if (this.accountInput === this.EXPORT_KEY) {
-      // 导出
-      uni.setClipboardData({
-        data: this.IMPORT_KEY + JSON.stringify({ balance: this.balance, history: this.history }),
-        success: function () {
-			}
-      });
-      this.clearInput();
-      return;
-    } else if(this.accountInput.startsWith(this.IMPORT_KEY + '{')) {
-      // 导入
-      try {
-        const obj = JSON.parse(this.accountInput.slice(this.IMPORT_KEY.length));
-        this.balance = obj.balance;
-        this.history = obj.history;
-        uni.showToast({
-          title: '导入成功',
-          icon: 'success',
-          duration: 1500
-        });
-      } catch (error) {
-        uni.showToast({
-          title: '导入失败',
-          icon: 'error',
-          duration: 1500
-        });
-        this.clearInput();
+      if(!this.isInputValid) {
         return;
       }
-    } else {
-      // 更新余额
-      const inputRecord = this.parseInput(this.accountInput);
-      // this.balance += inputRecord.money;
-      this.balance = this.balance ? this.balance + inputRecord.money : inputRecord.money;
-
-      // 更新历史记录
-      this.history.unshift(inputRecord);
-      if (this.history.length > 100) {
-        this.history.pop();
+      uni.vibrateShort();
+      for (const { judge, handler } of this.getHandlers()) {
+        if (judge()) {
+          handler();
+          return;
+        }
       }
-    }
-      this.clearInput();
-      // 持久化数据
-      uni.setStorageSync(this.BALANCE_KEY, this.balance);
-      uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
     clearInput() {
       // 清空输入框
       this.accountInput = '';
       this.isInputValid = false;
+    },
+    storeData() {
+      // 持久化数据
+      uni.setStorageSync(this.BALANCE_KEY, this.balance);
+      uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
     parseInput(input) {
       let firstDigit = 0;
