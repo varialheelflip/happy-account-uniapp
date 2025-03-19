@@ -12,7 +12,7 @@
       />
       <button
         :disabled="!isInputValid"
-        @longpress="onAdd"
+        @longpress="handle"
         class="add-button"
 		type="primary"
       >
@@ -37,11 +37,13 @@ export default {
       accountInput: '',
       history: [],
       isInputValid: false,
-      INPUT_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?\d+$/,
       BALANCE_KEY: 'balance',
       HISTORY_KEY: 'history',
+      INPUT_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       EXPORT_KEY: '导出',
-      IMPORT_KEY: '导入'
+      IMPORT_KEY: '导入',
+      UPDATE_REGEX: /^修改[1-9]\d*[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
+      DELETE_REGEX: /^删除[1-9]\d*$/,
     };
   },
   onLoad() {
@@ -54,9 +56,9 @@ export default {
       const storedHistory = uni.getStorageSync(this.HISTORY_KEY);
 
       this.balance = storedBalance ? parseInt(storedBalance) : 0;
-      this.history = storedHistory ? storedHistory : [];
+      this.history = storedHistory ?? [];
     },
-    onAdd() {
+    handle() {
 		if(!this.isInputValid) {
 			return;
 		}
@@ -66,19 +68,12 @@ export default {
       uni.setClipboardData({
         data: this.IMPORT_KEY + JSON.stringify({ balance: this.balance, history: this.history }),
         success: function () {
-            uni.showToast({
-              title: '已导出到剪贴板',
-              icon: 'success',
-              duration: 1500
-            });
 			}
       });
-      this.finishAdd();
+      this.clearInput();
       return;
     } else if(this.accountInput.startsWith(this.IMPORT_KEY + '{')) {
       // 导入
-      console.log(this.accountInput);
-      console.log(this.accountInput.slice(this.IMPORT_KEY.length));
       try {
         const obj = JSON.parse(this.accountInput.slice(this.IMPORT_KEY.length));
         this.balance = obj.balance;
@@ -89,13 +84,12 @@ export default {
           duration: 1500
         });
       } catch (error) {
-        console.log(error)
         uni.showToast({
           title: '导入失败',
           icon: 'error',
           duration: 1500
         });
-        this.finishAdd();
+        this.clearInput();
         return;
       }
     } else {
@@ -110,12 +104,12 @@ export default {
         this.history.pop();
       }
     }
-      this.finishAdd();
+      this.clearInput();
       // 持久化数据
       uni.setStorageSync(this.BALANCE_KEY, this.balance);
       uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
-    finishAdd() {
+    clearInput() {
       // 清空输入框
       this.accountInput = '';
       this.isInputValid = false;
@@ -146,9 +140,11 @@ export default {
 	  return `${formatDate} ${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
 	},
     onInputChanged() {
-      this.isInputValid = this.accountInput === this.EXPORT_KEY
+      this.isInputValid = this.INPUT_REGEX.test(this.accountInput)
+                        || this.DELETE_REGEX.test(this.accountInput)
+                        || this.UPDATE_REGEX.test(this.accountInput)
+                        || this.accountInput === this.EXPORT_KEY
                         || this.accountInput.startsWith(this.IMPORT_KEY + '{')
-                        || this.INPUT_REGEX.test(this.accountInput);
     }
   }
 };
