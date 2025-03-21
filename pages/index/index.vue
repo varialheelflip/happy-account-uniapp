@@ -161,11 +161,7 @@ export default {
 	  return `${formatDate} ${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
 	},
     onInputChanged() {
-      this.isInputValid = this.INPUT_REGEX.test(this.accountInput)
-                        || this.DELETE_REGEX.test(this.accountInput)
-                        || this.UPDATE_REGEX.test(this.accountInput)
-                        || this.accountInput === this.EXPORT_KEY
-                        || this.accountInput.startsWith(this.IMPORT_KEY + '{')
+      this.isInputValid = this.getHandlers().some(item => item.judge());
     }
   }
 };
