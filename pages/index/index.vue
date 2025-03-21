@@ -37,13 +37,16 @@ export default {
       accountInput: '',
       history: [],
       isInputValid: false,
+      isReadOnly: false,
       BALANCE_KEY: 'balance',
       HISTORY_KEY: 'history',
       CREATE_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       EXPORT_KEY: '导出',
       IMPORT_KEY: '导入',
+      DAY_MODE_KEY: '日',
       UPDATE_REGEX: /^修改[1-9]\d*[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       DELETE_REGEX: /^删除[1-9]\d*$/,
+      MONTH_MODE_REGEX: /^(1[0-2]|[1-9])月$/,
     };
   },
   onLoad() {
@@ -57,16 +60,18 @@ export default {
 
       this.balance = storedBalance ? parseInt(storedBalance) : 0;
       this.history = storedHistory ?? [];
+      this.isReadOnly = false;
     },
     getHandlers() {
       return [
-        { judge: () => this.DELETE_REGEX.test(this.accountInput),
+        { judge: () => !this.isReadOnly && this.DELETE_REGEX.test(this.accountInput),
           handler: () => {
             // 删除
             const inputArr = this.parseInput(this.accountInput);
             const position = parseInt(inputArr[1]);
             if (position > this.history.length) {
               this.showToast('未找到记录', 'error');
+              this.clearInput();
               return;
             }
             const oldMoney = this.history[position - 1].money;
@@ -76,7 +81,7 @@ export default {
             this.storeData();
           }
         },
-        { judge: () => this.CREATE_REGEX.test(this.accountInput),
+        { judge: () => !this.isReadOnly && this.CREATE_REGEX.test(this.accountInput),
           handler: () => {
             // 更新余额
             const inputRecord = this.parseCreateInput(this.accountInput);
@@ -84,20 +89,58 @@ export default {
 
             // 更新历史记录
             this.history.unshift(inputRecord);
-            if (this.history.length > 100) {
-              this.history.pop();
-            }
             this.clearInput();
             this.storeData();
           }
         },
-        { judge: () => this.UPDATE_REGEX.test(this.accountInput),
+        { judge: () => this.MONTH_MODE_REGEX.test(this.accountInput),
+          handler: () => {
+            // 过滤出来该月份的, 然后排序, 然后聚合收入, 加到开头, 要考虑展示样式
+            const inputArr = this.parseInput(this.accountInput);
+            const month = parseInt(inputArr[0]);
+            const tempHistory = this.history.filter(item => month === new Date(item.date).getMonth() + 1);
+            if (!tempHistory.length > 0) {
+              this.showToast('无该月份数据', 'error');
+              this.clearInput();
+              return;
+            }
+            tempHistory.sort((a, b) => {
+              const aMoney = a.money;
+              const bMoney = b.money;
+              if (aMoney < 0 && bMoney < 0) {
+                return aMoney - bMoney; // 小于 0 的数，从小到大排序
+              } else if (aMoney >= 0 && bMoney >= 0) {
+                return bMoney - aMoney; // 大于等于 0 的数，从大到小排序
+              } else {
+                return aMoney < 0 ? -1 : 1; // 小于 0 的数排在前面
+              }
+            });
+            let cost = 0;
+            let get = 0;
+            for (const history of tempHistory) {
+              history.money < 0 ? cost += history.money : get += history.money
+            }
+            tempHistory.unshift({date: new Date(), desc: '收入', money: get});
+            tempHistory.unshift({date: new Date(), desc: '支出', money: cost});
+            this.history = tempHistory;
+            this.isReadOnly = true;
+            this.clearInput();
+          },
+        },
+        { judge: () => this.accountInput === this.DAY_MODE_KEY,
+          handler: () => {
+            this.initData();
+            this.clearInput();
+          },
+        },
+        { judge: () => !this.isReadOnly && this.UPDATE_REGEX.test(this.accountInput),
           handler: () => {
             // 找到位置替换描述和金额, 再更新余额即可
             const inputArr = this.parseInput(this.accountInput);
             const position = parseInt(inputArr[1]);
             if (position > this.history.length) {
               this.showToast('未找到记录', 'error');
+              this.clearInput();
               return;
             }
             const newRecord = this.parseCreateInput(inputArr[2] + inputArr[3]);
@@ -119,7 +162,7 @@ export default {
               }
             });
             this.clearInput();
-          }
+          },
         },
         { judge: () => this.accountInput.startsWith(this.IMPORT_KEY + '{'),
           handler: () => {
@@ -135,7 +178,7 @@ export default {
               this.showToast('导入失败', 'error');
               this.clearInput();
             }
-          }
+          },
         },
       ];
     },
@@ -157,9 +200,11 @@ export default {
       this.isInputValid = false;
     },
     storeData() {
-      // 持久化数据
+      // 持久化数据, 只保留最近6个月的
+      const monArr = this.getPreviousSixMonths();
+      const storeHistory = this.history.filter(item => monArr.includes(new Date(item.date).getMonth() + 1));
+      uni.setStorageSync(this.HISTORY_KEY, storeHistory);
       uni.setStorageSync(this.BALANCE_KEY, this.balance);
-      uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
     parseInput(str) {
       const result = [];
@@ -211,6 +256,10 @@ export default {
     },
     onInputChanged() {
       this.isInputValid = this.getHandlers().some(item => item.judge());
+    },
+    getPreviousSixMonths() {
+      const startMonth = new Date().getMonth() + 1;
+      return Array.from({ length: 6 }, (_, i) => ((startMonth - i + 11) % 12) + 1);
     }
   }
 };
