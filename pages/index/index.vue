@@ -63,10 +63,11 @@ export default {
         { judge: () => this.DELETE_REGEX.test(this.accountInput),
           handler: () => {
             // 删除
-            const inputArr = this.parseInput();
+            const inputArr = this.parseInput(this.accountInput);
             const position = parseInt(inputArr[1]);
             if (position > this.history.length) {
               this.showToast('未找到记录', 'error');
+              return;
             }
             const oldMoney = this.history[position - 1].money;
             this.history.splice(position - 1, 1);
@@ -78,7 +79,7 @@ export default {
         { judge: () => this.CREATE_REGEX.test(this.accountInput),
           handler: () => {
             // 更新余额
-            const inputRecord = this.parseCreateInput();
+            const inputRecord = this.parseCreateInput(this.accountInput);
             this.balance = this.balance ? this.balance + inputRecord.money : inputRecord.money;
 
             // 更新历史记录
@@ -86,6 +87,25 @@ export default {
             if (this.history.length > 100) {
               this.history.pop();
             }
+            this.clearInput();
+            this.storeData();
+          }
+        },
+        { judge: () => this.UPDATE_REGEX.test(this.accountInput),
+          handler: () => {
+            // 找到位置替换描述和金额, 再更新余额即可
+            const inputArr = this.parseInput(this.accountInput);
+            const position = parseInt(inputArr[1]);
+            if (position > this.history.length) {
+              this.showToast('未找到记录', 'error');
+              return;
+            }
+            const newRecord = this.parseCreateInput(inputArr[2] + inputArr[3]);
+            const oldMoney = this.history[position - 1].money;
+            this.history[position - 1].money = newRecord.money;
+            this.history[position - 1].desc = newRecord.desc;
+            this.balance -= oldMoney;
+            this.balance += newRecord.money;
             this.clearInput();
             this.storeData();
           }
@@ -141,8 +161,7 @@ export default {
       uni.setStorageSync(this.BALANCE_KEY, this.balance);
       uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
-    parseInput() {
-      const str = this.accountInput;
+    parseInput(str) {
       const result = [];
       let i = 0;
       while (i < str.length) {
@@ -172,8 +191,8 @@ export default {
     isDigit(c) {
       return c >= '0' && c <= '9';
     },
-    parseCreateInput() {
-      const inputArr = this.parseInput();
+    parseCreateInput(input) {
+      const inputArr = this.parseInput(input);
       const desc = inputArr[0];
       const money = inputArr[1].startsWith('+') ? parseInt(inputArr[1].slice(1)) : -parseInt(inputArr[1]);
       return { desc, money, date: new Date() }
