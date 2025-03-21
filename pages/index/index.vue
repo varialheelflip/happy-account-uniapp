@@ -60,6 +60,21 @@ export default {
     },
     getHandlers() {
       return [
+        { judge: () => this.DELETE_REGEX.test(this.accountInput),
+          handler: () => {
+            // 删除
+            const inputRecord = this.parseInput(this.accountInput);
+            const position = -(inputRecord.money);
+            if (position > this.history.length) {
+              this.showToast('未找到记录', 'error');
+            }
+            const oldMoney = this.history[position - 1].money;
+            this.history.splice(position - 1, 1);
+            this.balance -= oldMoney;
+            this.clearInput();
+            this.storeData();
+          }
+        },
         { judge: () => this.INPUT_REGEX.test(this.accountInput),
           handler: () => {
             // 更新余额
@@ -94,19 +109,11 @@ export default {
               const obj = JSON.parse(this.accountInput.slice(this.IMPORT_KEY.length));
               this.balance = obj.balance;
               this.history = obj.history;
-              uni.showToast({
-                title: '导入成功',
-                icon: 'success',
-                duration: 1500
-              });
+              this.showToast('导入成功', 'success');
               this.clearInput();
               this.storeData();
             } catch (error) {
-              uni.showToast({
-                title: '导入失败',
-                icon: 'error',
-                duration: 1500
-              });
+              this.showToast('导入失败', 'error');
               this.clearInput();
             }
           }
@@ -155,11 +162,18 @@ export default {
       const diff = parseInt(input.substring(firstDigit)); // 获取从firstDigit开始的子字符串，并转为整数
       return { desc: desc, money: isAdd ? diff : -diff, date: new Date() }
     },
-	customHistoryFormat(history) {
-	  // 自定义格式输出，类似 Java 的 toString()
-    const formatDate = moment(new Date(history.date)).format('MM/DD');
-	  return `${formatDate} ${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
-	},
+    showToast(title, type) {
+      uni.showToast({
+        title: title,
+        icon: type,
+        duration: 1500
+      });
+    },
+    customHistoryFormat(history) {
+      // 自定义格式输出，类似 Java 的 toString()
+      const formatDate = moment(new Date(history.date)).format('MM/DD');
+      return `${formatDate} ${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
+    },
     onInputChanged() {
       this.isInputValid = this.getHandlers().some(item => item.judge());
     }
