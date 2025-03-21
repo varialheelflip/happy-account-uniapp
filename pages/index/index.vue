@@ -39,7 +39,7 @@ export default {
       isInputValid: false,
       BALANCE_KEY: 'balance',
       HISTORY_KEY: 'history',
-      INPUT_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
+      CREATE_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       EXPORT_KEY: '导出',
       IMPORT_KEY: '导入',
       UPDATE_REGEX: /^修改[1-9]\d*[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
@@ -63,8 +63,8 @@ export default {
         { judge: () => this.DELETE_REGEX.test(this.accountInput),
           handler: () => {
             // 删除
-            const inputRecord = this.parseInput(this.accountInput);
-            const position = -(inputRecord.money);
+            const inputArr = this.parseInput();
+            const position = parseInt(inputArr[1]);
             if (position > this.history.length) {
               this.showToast('未找到记录', 'error');
             }
@@ -75,11 +75,10 @@ export default {
             this.storeData();
           }
         },
-        { judge: () => this.INPUT_REGEX.test(this.accountInput),
+        { judge: () => this.CREATE_REGEX.test(this.accountInput),
           handler: () => {
             // 更新余额
-            const inputRecord = this.parseInput(this.accountInput);
-            // this.balance += inputRecord.money;
+            const inputRecord = this.parseCreateInput();
             this.balance = this.balance ? this.balance + inputRecord.money : inputRecord.money;
 
             // 更新历史记录
@@ -142,25 +141,42 @@ export default {
       uni.setStorageSync(this.BALANCE_KEY, this.balance);
       uni.setStorageSync(this.HISTORY_KEY, this.history);
     },
-    parseInput(input) {
-      let firstDigit = 0;
-      let isAdd = false;
-      const chars = input.split(''); // 将字符串转换为字符数组
-
-      for (let i = 0; i < chars.length; i++) {
-          if (chars[i] === '+') {
-              isAdd = true;
-              firstDigit = i + 1;
-              break;
-          } else if (!isNaN(chars[i]) && chars[i] !== ' ') { // 判断是否是数字
-              firstDigit = i;
-              break;
-          }
+    parseInput() {
+      const str = this.accountInput;
+      const result = [];
+      let i = 0;
+      while (i < str.length) {
+        const current = str[i];
+        if (current === '+' && this.isDigit(str[i + 1])) {
+          // 匹配带+号的数字
+          let j = i + 1;
+          while (j < str.length && this.isDigit(str[j])) j++;
+          result.push(str.substring(i, j));
+          i = j;
+        } else if (this.isDigit(current)) {
+          // 匹配不带+号的数字
+          let j = i;
+          while (j < str.length && this.isDigit(str[j])) j++;
+          result.push(str.substring(i, j));
+          i = j;
+        } else {
+          // 匹配中英文部分
+          let j = i;
+          while (j < str.length && !this.isDigit(str[j]) && str[j] !== '+') j++;
+          result.push(str.substring(i, j));
+          i = j;
+        }
       }
-
-      const desc = input.substring(0, isAdd ? firstDigit - 1 : firstDigit);
-      const diff = parseInt(input.substring(firstDigit)); // 获取从firstDigit开始的子字符串，并转为整数
-      return { desc: desc, money: isAdd ? diff : -diff, date: new Date() }
+      return result;
+    },
+    isDigit(c) {
+      return c >= '0' && c <= '9';
+    },
+    parseCreateInput() {
+      const inputArr = this.parseInput();
+      const desc = inputArr[0];
+      const money = inputArr[1].startsWith('+') ? parseInt(inputArr[1].slice(1)) : -parseInt(inputArr[1]);
+      return { desc, money, date: new Date() }
     },
     showToast(title, type) {
       uni.showToast({
