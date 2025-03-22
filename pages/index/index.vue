@@ -44,9 +44,9 @@ export default {
       EXPORT_KEY: '导出',
       IMPORT_KEY: '导入',
       DAY_MODE_KEY: '日',
+      MONTH_MODE_KEY: '月',
       UPDATE_REGEX: /^修改[1-9]\d*[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       DELETE_REGEX: /^删除[1-9]\d*$/,
-      MONTH_MODE_REGEX: /^(1[0-2]|[1-9])月$/,
     };
   },
   onLoad() {
@@ -93,36 +93,12 @@ export default {
             this.storeData();
           }
         },
-        { judge: () => this.MONTH_MODE_REGEX.test(this.accountInput),
+        { judge: () => this.MONTH_MODE_KEY === this.accountInput,
           handler: () => {
-            // 过滤出来该月份的, 然后排序, 然后聚合收入, 加到开头, 要考虑展示样式
-            const inputArr = this.parseInput(this.accountInput);
-            const month = parseInt(inputArr[0]);
-            const tempHistory = this.history.filter(item => month === new Date(item.date).getMonth() + 1);
-            if (!tempHistory.length > 0) {
-              this.showToast('无该月份数据', 'error');
-              this.clearInput();
-              return;
-            }
-            tempHistory.sort((a, b) => {
-              const aMoney = a.money;
-              const bMoney = b.money;
-              if (aMoney < 0 && bMoney < 0) {
-                return aMoney - bMoney; // 小于 0 的数，从小到大排序
-              } else if (aMoney >= 0 && bMoney >= 0) {
-                return bMoney - aMoney; // 大于等于 0 的数，从大到小排序
-              } else {
-                return aMoney < 0 ? -1 : 1; // 小于 0 的数排在前面
-              }
-            });
-            let cost = 0;
-            let get = 0;
-            for (const history of tempHistory) {
-              history.money < 0 ? cost += history.money : get += history.money
-            }
-            tempHistory.unshift({date: new Date(), desc: '收入', money: get});
-            tempHistory.unshift({date: new Date(), desc: '支出', money: cost});
-            this.history = tempHistory;
+            const resultHistory = [];
+            const monthArr = this.getPreviousSixMonths();
+            monthArr.forEach(item => resultHistory.push(...this.getSingleMonthData(item)));
+            this.history = resultHistory;
             this.isReadOnly = true;
             this.clearInput();
           },
@@ -193,6 +169,32 @@ export default {
           return;
         }
       }
+    },
+    getSingleMonthData(month) {
+      // 过滤出来该月份的, 然后排序, 然后聚合收入, 加到开头, 要考虑展示样式
+      const tempHistory = this.history.filter(item => month === new Date(item.date).getMonth() + 1);
+      if (!tempHistory.length > 0) {
+        return [];
+      }
+      tempHistory.sort((a, b) => {
+        const aMoney = a.money;
+        const bMoney = b.money;
+        if (aMoney < 0 && bMoney < 0) {
+          return aMoney - bMoney; // 小于 0 的数，从小到大排序
+        } else if (aMoney >= 0 && bMoney >= 0) {
+          return bMoney - aMoney; // 大于等于 0 的数，从大到小排序
+        } else {
+          return aMoney < 0 ? -1 : 1; // 小于 0 的数排在前面
+        }
+      });
+      let cost = 0;
+      let get = 0;
+      for (const history of tempHistory) {
+        history.money < 0 ? cost += history.money : get += history.money
+      }
+      tempHistory.unshift({date: new Date(), desc: `${month}月收入`, money: get});
+      tempHistory.unshift({date: new Date(), desc: `${month}月支出`, money: cost});
+      return tempHistory;
     },
     clearInput() {
       // 清空输入框
