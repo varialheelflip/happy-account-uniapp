@@ -11,9 +11,9 @@
         "nvueStyleCompiler" : "uni-app",
         "compilerVersion" : 3,
         "splashscreen" : {
-            "autoclose": true,
-            "waiting": false,
-            "delay": 0
+            "autoclose" : true,
+            "waiting" : false,
+            "delay" : 0
         },
         /* 模块配置 */
         "modules" : {},

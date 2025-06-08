@@ -21,9 +21,14 @@
     </view>
 
     <scroll-view class="history-view" scroll-y="true">
-      <text v-for="(item, index) in history" :key="index" @longpress="initModify(item, index)">
-	  {{ customHistoryFormat(item) }}<br>
-	  </text>
+      <template v-for="(item, index) in history">
+        <text @longpress="initModify(item, index)" :key="`part1-${index}`" >
+          {{ customHistoryFormatPart1(item) }}
+        </text>
+        <text :key="`part2-${index}`" >
+          {{ customHistoryFormatPart2(item) }}<br>
+        </text>
+	  </template>
     </scroll-view>
   </view>
 </template>
@@ -251,10 +256,11 @@ export default {
         duration: 1500
       });
     },
-    customHistoryFormat(history) {
-      // 自定义格式输出，类似 Java 的 toString()
-      const formatDate = history.date ? moment(new Date(history.date)).format('MM/DD') + ' ' : '';
-      return `${formatDate}${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
+    customHistoryFormatPart1(history) {
+      return history.date ? moment(new Date(history.date)).format('MM/DD') + ' ' : '';
+    },
+    customHistoryFormatPart2(history) {
+      return `${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
     },
     onInputChanged() {
       this.isInputValid = this.getHandlers().some(item => item.judge());
