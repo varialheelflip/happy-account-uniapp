@@ -21,7 +21,7 @@
     </view>
 
     <scroll-view class="history-view" scroll-y="true">
-      <text v-for="(item, index) in history" :key="index">
+      <text v-for="(item, index) in history" :key="index" @longpress="initModify(item, index)">
 	  {{ customHistoryFormat(item) }}<br>
 	  </text>
     </scroll-view>
@@ -59,7 +59,7 @@ export default {
       const storedHistory = uni.getStorageSync(this.HISTORY_KEY);
 
       this.balance = storedBalance ? parseInt(storedBalance) : 0;
-      this.history = storedHistory ?? [];
+      this.history = storedHistory || [];
       this.isReadOnly = false;
     },
     getHandlers() {
@@ -192,8 +192,8 @@ export default {
       for (const history of tempHistory) {
         history.money < 0 ? cost += history.money : get += history.money
       }
-      tempHistory.unshift({date: new Date(), desc: `${month}月收入`, money: get});
-      tempHistory.unshift({date: new Date(), desc: `${month}月支出`, money: cost});
+      tempHistory.unshift({desc: `${month}月收入`, money: get});
+      tempHistory.unshift({desc: `${month}月支出`, money: cost});
       return tempHistory;
     },
     clearInput() {
@@ -253,8 +253,8 @@ export default {
     },
     customHistoryFormat(history) {
       // 自定义格式输出，类似 Java 的 toString()
-      const formatDate = moment(new Date(history.date)).format('MM/DD');
-      return `${formatDate} ${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
+      const formatDate = history.date ? moment(new Date(history.date)).format('MM/DD') + ' ' : '';
+      return `${formatDate}${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
     },
     onInputChanged() {
       this.isInputValid = this.getHandlers().some(item => item.judge());
@@ -262,6 +262,14 @@ export default {
     getPreviousSixMonths() {
       const startMonth = new Date().getMonth() + 1;
       return Array.from({ length: 6 }, (_, i) => ((startMonth - i + 11) % 12) + 1);
+    },
+    initModify(history, index) {
+      if (this.isReadOnly) {
+        return;
+      }
+      uni.vibrateShort();
+      this.accountInput = `修改${index + 1}${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
+      this.isInputValid = true;
     }
   }
 };
