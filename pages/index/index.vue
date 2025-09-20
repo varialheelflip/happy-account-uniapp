@@ -3,38 +3,39 @@
     <view class="balance-view">{{ balance }}</view>
 
     <view class="input-area">
-     <input
-        v-model="accountInput"
-        placeholder="请输入表达式"
-        class="input-box"
-        @input="onInputChanged"
-		    maxlength="15000"
+      <input
+          v-model="accountInput"
+          placeholder="请输入表达式"
+          class="input-box"
+          @input="onInputChanged"
+          maxlength="15000"
       />
       <button
-        :disabled="!isInputValid"
-        @longpress="handle"
-        class="add-button"
-		type="primary"
+          :disabled="!isInputValid"
+          @longpress="handle"
+          class="add-button"
+          :class="{ disabled: !isInputValid }"
       >
-        +
+        >_
       </button>
     </view>
 
     <scroll-view class="history-view" scroll-y="true">
       <template v-for="(item, index) in history">
-        <text @longpress="initModify(item, index)" :key="`part1-${index}`" >
+        <text @click="initModify(item, index)" :key="`part1-${index}`">
           {{ customHistoryFormatPart1(item) }}
         </text>
-        <text :key="`part2-${index}`" >
+        <text :key="`part2-${index}`">
           {{ customHistoryFormatPart2(item) }}<br>
         </text>
-	  </template>
+      </template>
     </scroll-view>
   </view>
 </template>
 
 <script>
 import moment from '@/common/moment';
+
 export default {
   data() {
     return {
@@ -52,6 +53,7 @@ export default {
       MONTH_MODE_KEY: '月',
       UPDATE_REGEX: /^修改[1-9]\d*[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       DELETE_REGEX: /^删除[1-9]\d*$/,
+      touchNum : {},
     };
   },
   onLoad() {
@@ -69,7 +71,8 @@ export default {
     },
     getHandlers() {
       return [
-        { judge: () => !this.isReadOnly && this.DELETE_REGEX.test(this.accountInput),
+        {
+          judge: () => !this.isReadOnly && this.DELETE_REGEX.test(this.accountInput),
           handler: () => {
             // 删除
             const inputArr = this.parseInput(this.accountInput);
@@ -86,7 +89,8 @@ export default {
             this.storeData();
           }
         },
-        { judge: () => !this.isReadOnly && this.CREATE_REGEX.test(this.accountInput),
+        {
+          judge: () => !this.isReadOnly && this.CREATE_REGEX.test(this.accountInput),
           handler: () => {
             // 更新余额
             const inputRecord = this.parseCreateInput(this.accountInput);
@@ -98,7 +102,8 @@ export default {
             this.storeData();
           }
         },
-        { judge: () => this.MONTH_MODE_KEY === this.accountInput,
+        {
+          judge: () => this.MONTH_MODE_KEY === this.accountInput,
           handler: () => {
             const resultHistory = [];
             const monthArr = this.getPreviousSixMonths();
@@ -108,13 +113,15 @@ export default {
             this.clearInput();
           },
         },
-        { judge: () => this.accountInput === this.DAY_MODE_KEY,
+        {
+          judge: () => this.accountInput === this.DAY_MODE_KEY,
           handler: () => {
             this.initData();
             this.clearInput();
           },
         },
-        { judge: () => !this.isReadOnly && this.UPDATE_REGEX.test(this.accountInput),
+        {
+          judge: () => !this.isReadOnly && this.UPDATE_REGEX.test(this.accountInput),
           handler: () => {
             // 找到位置替换描述和金额, 再更新余额即可
             const inputArr = this.parseInput(this.accountInput);
@@ -134,18 +141,20 @@ export default {
             this.storeData();
           }
         },
-        { judge: () => this.accountInput === this.EXPORT_KEY,
+        {
+          judge: () => this.accountInput === this.EXPORT_KEY,
           handler: () => {
             // 导出
             uni.setClipboardData({
-              data: this.IMPORT_KEY + JSON.stringify({ balance: this.balance, history: this.history }),
+              data: this.IMPORT_KEY + JSON.stringify({balance: this.balance, history: this.history}),
               success: function () {
               }
             });
             this.clearInput();
           },
         },
-        { judge: () => this.accountInput.startsWith(this.IMPORT_KEY + '{'),
+        {
+          judge: () => this.accountInput.startsWith(this.IMPORT_KEY + '{'),
           handler: () => {
             // 导入
             try {
@@ -164,11 +173,11 @@ export default {
       ];
     },
     handle() {
-      if(!this.isInputValid) {
+      if (!this.isInputValid) {
         return;
       }
       uni.vibrateShort();
-      for (const { judge, handler } of this.getHandlers()) {
+      for (const {judge, handler} of this.getHandlers()) {
         if (judge()) {
           handler();
           return;
@@ -247,7 +256,7 @@ export default {
       const inputArr = this.parseInput(input);
       const desc = inputArr[0];
       const money = inputArr[1].startsWith('+') ? parseInt(inputArr[1].slice(1)) : -parseInt(inputArr[1]);
-      return { desc, money, date: new Date() }
+      return {desc, money, date: new Date()}
     },
     showToast(title, type) {
       uni.showToast({
@@ -267,15 +276,25 @@ export default {
     },
     getPreviousSixMonths() {
       const startMonth = new Date().getMonth() + 1;
-      return Array.from({ length: 6 }, (_, i) => ((startMonth - i + 11) % 12) + 1);
+      return Array.from({length: 6}, (_, i) => ((startMonth - i + 11) % 12) + 1);
     },
     initModify(history, index) {
       if (this.isReadOnly) {
         return;
       }
-      uni.vibrateShort();
-      this.accountInput = `修改${index + 1}${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
-      this.isInputValid = true;
+      // 改成双击
+      if (!this.touchNum[index]) {
+        this.touchNum[index] = 0;
+      }
+      this.touchNum[index]++
+      setTimeout(() => {
+        if (this.touchNum[index] >= 2) {
+          uni.vibrateShort();
+          this.accountInput = `修改${index + 1}${history.desc}${history.money > 0 ? '+' : ''}${Math.abs(history.money)}`;
+          this.isInputValid = true;
+        }
+        this.touchNum[index] = 0;
+      }, 250)
     }
   }
 };
@@ -291,20 +310,20 @@ export default {
 .balance-view {
   background-color: #eeb600;
   color: #ffffff;
-  height: 450upx;
+  height: 460upx;
   font-size: 260upx;
   text-align: center;
   display: flex;
-    justify-content: center;
-    align-items: center;
-	  padding-top: 80upx;
+  justify-content: center;
+  align-items: center;
+  padding-top: 80upx;
 }
 
 .input-area {
   display: flex;
   flex-direction: row;
   align-items: center;
-  margin: 10upx;
+  margin: 10upx 10upx 0;
 }
 
 .input-box {
@@ -316,14 +335,26 @@ export default {
 
 .add-button {
   flex: 1;
- font-size: 50upx;
-  	border-radius: 20upx;
+  font-size: 50upx;
+  border-radius: 20upx;
+  color:#ffffff;
+  background-color:#07c060;
+  border-color:#07c060;
+  &:after {
+    border: none;
+  }
+  &.disabled {
+    color: #cdf2e0 !important;
+    background-color:#9be6bf !important;
+    border-color:#9be6bf !important
+  }
 }
 
 .history-view {
-  flex:1;
+  flex: 1;
   font-size: 70upx;
-  margin: 20upx;
+  margin: 0 30upx;
   overflow-y: scroll;
+  width: auto;
 }
 </style>
