@@ -21,11 +21,11 @@
     </view>
 
     <scroll-view class="history-view" scroll-y="true">
-      <template v-for="(item, index) in history">
-        <text @click="initModify(item, index)" :key="`part1-${index}`">
+      <template v-for="(item, index) in history" :key="item.id">
+        <text @click="initModify(item, index)">
           {{ customHistoryFormatPart1(item) }}
         </text>
-        <text :key="`part2-${index}`">
+        <text>
           {{ customHistoryFormatPart2(item) }}<br>
         </text>
       </template>
@@ -211,8 +211,12 @@ export default {
         history.money < 0 ? cost += history.money : get += history.money
       }
       const monthLabel = `${period.year}年${String(period.month)}月`;
-      tempHistory.unshift({desc: `${monthLabel}收入`, money: get});
-      tempHistory.unshift({desc: `${monthLabel}支出`, money: cost});
+      // Use the timestamp for the start of the month as id for these temporary items.
+      const startOfMonthDate = new Date(period.year, period.month - 1, 1);
+      const startOfMonthTs = startOfMonthDate.getTime();
+      // Ensure unique keys for the two summary items by offsetting the timestamp by 0 and 1.
+      tempHistory.unshift({id: startOfMonthTs + 1, desc: `${monthLabel}收入`, money: get, date: startOfMonthTs});
+      tempHistory.unshift({id: startOfMonthTs, desc: `${monthLabel}支出`, money: cost, date: startOfMonthTs});
       return tempHistory;
     },
     clearInput() {
@@ -265,7 +269,9 @@ export default {
       const inputArr = this.parseInput(input);
       const desc = inputArr[0];
       const money = inputArr[1].startsWith('+') ? parseInt(inputArr[1].slice(1)) : -parseInt(inputArr[1]);
-      return {desc, money, date: new Date()}
+      // Assign an `id` timestamp at creation time to help list rendering keys.
+      const nowTs = new Date().getTime();
+      return {id: nowTs, desc, money, date: new Date()}
     },
     showToast(title, type) {
       uni.showToast({
