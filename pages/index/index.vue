@@ -21,14 +21,14 @@
     </view>
 
     <scroll-view class="history-view" scroll-y="true">
-      <template v-for="(item, index) in history">
-        <text @click="initModify(item, index)" :key="`part1-${index}`">
+      <block v-for="(item, index) in history" :key="item.isTemp ? item.desc : item.date">
+        <text @click="initModify(item, index)">
           {{ customHistoryFormatPart1(item) }}
         </text>
-        <text :key="`part2-${index}`">
+        <text>
           {{ customHistoryFormatPart2(item) }}<br>
         </text>
-      </template>
+      </block>
     </scroll-view>
   </view>
 </template>
@@ -46,6 +46,7 @@ export default {
       isReadOnly: false,
       BALANCE_KEY: 'balance',
       HISTORY_KEY: 'history',
+      HISTORY_RETENTION_YEARS: 3,
       CREATE_REGEX: /^[\u4e00-\u9fa5a-zA-Z]+\+?[1-9]\d*$/,
       EXPORT_KEY: '导出',
       IMPORT_KEY: '导入',
@@ -106,7 +107,7 @@ export default {
           judge: () => this.MONTH_MODE_KEY === this.accountInput,
           handler: () => {
             const resultHistory = [];
-            const monthArr = this.getPreviousSixMonths();
+            const monthArr = this.getRecentHistoryMonths();
             monthArr.forEach(item => resultHistory.push(...this.getSingleMonthData(item)));
             this.history = resultHistory;
             this.isReadOnly = true;
@@ -184,9 +185,12 @@ export default {
         }
       }
     },
-    getSingleMonthData(month) {
-      // 过滤出来该月份的, 然后排序, 然后聚合收入, 加到开头, 要考虑展示样式
-      const tempHistory = this.history.filter(item => month === new Date(item.date).getMonth() + 1);
+    getSingleMonthData(period) {
+      // Group records by year and month so same-numbered months from different years do not mix.
+      const tempHistory = this.history.filter(item => {
+        const itemDate = new Date(item.date);
+        return period.year === itemDate.getFullYear() && period.month === itemDate.getMonth() + 1;
+      });
       if (!tempHistory.length > 0) {
         return [];
       }
@@ -206,8 +210,9 @@ export default {
       for (const history of tempHistory) {
         history.money < 0 ? cost += history.money : get += history.money
       }
-      tempHistory.unshift({desc: `${month}月收入`, money: get});
-      tempHistory.unshift({desc: `${month}月支出`, money: cost});
+      const monthLabel = `${String(period.year).substring(2, 4)}年${String(period.month)}月`;
+      tempHistory.unshift({desc: `${monthLabel}收入`, money: get, isTemp: true});
+      tempHistory.unshift({desc: `${monthLabel}支出`, money: cost, isTemp: true});
       return tempHistory;
     },
     clearInput() {
@@ -216,9 +221,13 @@ export default {
       this.isInputValid = false;
     },
     storeData() {
-      // 持久化数据, 只保留最近6个月的
-      const monArr = this.getPreviousSixMonths();
-      const storeHistory = this.history.filter(item => monArr.includes(new Date(item.date).getMonth() + 1));
+      // Keep records from the last configured number of years.
+      const cutoffDate = new Date();
+      cutoffDate.setFullYear(cutoffDate.getFullYear() - this.HISTORY_RETENTION_YEARS);
+      const storeHistory = this.history.filter(item => {
+        const itemDate = new Date(item.date);
+        return itemDate.toString() !== 'Invalid Date' && itemDate >= cutoffDate;
+      });
       uni.setStorageSync(this.HISTORY_KEY, storeHistory);
       uni.setStorageSync(this.BALANCE_KEY, this.balance);
     },
@@ -274,9 +283,15 @@ export default {
     onInputChanged() {
       this.isInputValid = this.getHandlers().some(item => item.judge());
     },
-    getPreviousSixMonths() {
-      const startMonth = new Date().getMonth() + 1;
-      return Array.from({length: 6}, (_, i) => ((startMonth - i + 11) % 12) + 1);
+    getRecentHistoryMonths() {
+      const currentDate = new Date();
+      return Array.from({length: this.HISTORY_RETENTION_YEARS * 12 + 1}, (_, i) => {
+        const monthDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+        return {
+          year: monthDate.getFullYear(),
+          month: monthDate.getMonth() + 1,
+        };
+      });
     },
     initModify(history, index) {
       if (this.isReadOnly) {
