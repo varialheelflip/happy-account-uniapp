@@ -21,14 +21,14 @@
     </view>
 
     <scroll-view class="history-view" scroll-y="true">
-      <template v-for="(item, index) in history" :key="item.id">
+      <block v-for="(item, index) in history" :key="item.isTemp ? item.desc : item.date">
         <text @click="initModify(item, index)">
           {{ customHistoryFormatPart1(item) }}
         </text>
         <text>
           {{ customHistoryFormatPart2(item) }}<br>
         </text>
-      </template>
+      </block>
     </scroll-view>
   </view>
 </template>
@@ -210,13 +210,9 @@ export default {
       for (const history of tempHistory) {
         history.money < 0 ? cost += history.money : get += history.money
       }
-      const monthLabel = `${period.year}年${String(period.month)}月`;
-      // Use the timestamp for the start of the month as id for these temporary items.
-      const startOfMonthDate = new Date(period.year, period.month - 1, 1);
-      const startOfMonthTs = startOfMonthDate.getTime();
-      // Ensure unique keys for the two summary items by offsetting the timestamp by 0 and 1.
-      tempHistory.unshift({id: startOfMonthTs + 1, desc: `${monthLabel}收入`, money: get, date: startOfMonthTs});
-      tempHistory.unshift({id: startOfMonthTs, desc: `${monthLabel}支出`, money: cost, date: startOfMonthTs});
+      const monthLabel = `${String(period.year).substring(2, 4)}年${String(period.month)}月`;
+      tempHistory.unshift({desc: `${monthLabel}收入`, money: get, isTemp: true});
+      tempHistory.unshift({desc: `${monthLabel}支出`, money: cost, isTemp: true});
       return tempHistory;
     },
     clearInput() {
@@ -269,9 +265,7 @@ export default {
       const inputArr = this.parseInput(input);
       const desc = inputArr[0];
       const money = inputArr[1].startsWith('+') ? parseInt(inputArr[1].slice(1)) : -parseInt(inputArr[1]);
-      // Assign an `id` timestamp at creation time to help list rendering keys.
-      const nowTs = new Date().getTime();
-      return {id: nowTs, desc, money, date: new Date()}
+      return {desc, money, date: new Date()}
     },
     showToast(title, type) {
       uni.showToast({
