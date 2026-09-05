@@ -194,7 +194,21 @@ export default {
       if (!tempHistory.length > 0) {
         return [];
       }
-      tempHistory.sort((a, b) => {
+      // Merge items that share the same desc: sum their money and keep the newest item's date.
+      const mergedMap = new Map();
+      for (const item of tempHistory) {
+        const mergedItem = mergedMap.get(item.desc);
+        if (mergedItem) {
+          mergedItem.money += item.money;
+          if (new Date(item.date).getTime() > new Date(mergedItem.date).getTime()) {
+            mergedItem.date = item.date;
+          }
+        } else {
+          mergedMap.set(item.desc, {desc: item.desc, money: item.money, date: item.date});
+        }
+      }
+      const mergedHistory = Array.from(mergedMap.values());
+      mergedHistory.sort((a, b) => {
         const aMoney = a.money;
         const bMoney = b.money;
         if (aMoney < 0 && bMoney < 0) {
@@ -207,13 +221,13 @@ export default {
       });
       let cost = 0;
       let get = 0;
-      for (const history of tempHistory) {
+      for (const history of mergedHistory) {
         history.money < 0 ? cost += history.money : get += history.money
       }
       const monthLabel = `${String(period.year).substring(2, 4)}年${String(period.month)}月`;
-      tempHistory.unshift({desc: `${monthLabel}收入`, money: get, isTemp: true});
-      tempHistory.unshift({desc: `${monthLabel}支出`, money: cost, isTemp: true});
-      return tempHistory;
+      mergedHistory.unshift({desc: `${monthLabel}收入`, money: get, isTemp: true});
+      mergedHistory.unshift({desc: `${monthLabel}支出`, money: cost, isTemp: true});
+      return mergedHistory;
     },
     clearInput() {
       // 清空输入框
